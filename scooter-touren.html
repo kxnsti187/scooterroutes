@@ -1,0 +1,1282 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<title>Scooter-Touren NÖ</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{
+  --bg:#0b0d12; --panel:#10131a; --card:#161a23; --card2:#1c212c; --line:#262c39;
+  --text:#e9ecf2; --muted:#8a93a8; --dim:#5b6376;
+  --accent:#22d3ee; --accent2:#a78bfa; --green:#22c55e; --yellow:#facc15; --red:#ef4444; --orange:#fb923c;
+  --r:14px; --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
+.muted{color:var(--muted)} .small{font-size:12.5px}
+.num{font-variant-numeric:tabular-nums}
+
+#app{display:flex;height:100vh;height:100dvh}
+#mapWrap{flex:1;position:relative;min-width:0}
+#map{position:absolute;inset:0;background:var(--bg)}
+#panel{width:450px;flex:none;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+
+/* Header + Tabs */
+.app-head{padding:14px 16px 10px;border-bottom:1px solid var(--line);flex:none;background:var(--panel)}
+.logo{font-weight:800;font-size:19px;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
+.logo span{color:var(--accent)}
+.logo small{margin-left:auto;font-weight:500;font-size:12px;color:var(--muted)}
+.tabs{display:flex;gap:6px;margin-top:12px}
+.tab{flex:1;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 4px;cursor:pointer;font-weight:600;font-size:14px;color:var(--muted);position:relative}
+.tab.active{background:var(--accent);border-color:var(--accent);color:#06222a}
+.tab .badge{position:absolute;top:-6px;right:-4px;background:var(--red);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:1px 6px}
+.tab-body{display:none;padding:14px 14px 28px;overflow-y:auto;flex:1;min-height:0}
+.tab-body.active{display:block}
+
+/* Karten */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.card-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.card-h h3{margin:0;font-size:15px;font-weight:700;letter-spacing:.2px}
+.card-h .right{margin-left:auto}
+.row{display:flex;gap:8px;align-items:center}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+.field label,.lbl{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+input[type=text],input[type=number],input[type=date],select,textarea{
+  width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none;min-height:42px}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+textarea{resize:vertical;min-height:60px}
+.btn{border:1px solid var(--line);background:var(--card2);border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:600;white-space:nowrap;min-height:42px}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#06222a}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--red)}
+.btn.sm{padding:6px 10px;min-height:34px;font-size:13px}
+.btn.block{width:100%}
+.icon-btn{width:42px;min-width:42px;padding:0;display:grid;place-items:center;font-size:18px}
+
+/* Suche */
+.search{position:relative;margin-bottom:8px}
+.search .dot{width:12px;height:12px;border-radius:50%;flex:none}
+.dot.a{background:var(--green);box-shadow:0 0 0 3px rgba(34,197,94,.25)}
+.dot.b{background:var(--red);box-shadow:0 0 0 3px rgba(239,68,68,.25)}
+.results{position:absolute;left:20px;right:0;top:100%;z-index:1000;background:var(--card2);border:1px solid var(--line);border-radius:10px;margin-top:4px;max-height:260px;overflow:auto;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.results button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 12px;cursor:pointer}
+.results button:hover{background:rgba(34,211,238,.08)}
+.results small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 11px;font-size:13px;cursor:pointer;color:var(--muted)}
+.chip:hover{color:var(--text);border-color:var(--accent)}
+.toggle{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px}
+.toggle button{flex:1;white-space:nowrap;border:0;background:none;border-radius:8px;padding:8px;cursor:pointer;font-weight:600;color:var(--muted);font-size:13.5px}
+.toggle button.active{background:var(--card2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+
+/* Kennzahlen */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+.stat b{display:block;font-size:20px;font-weight:750;margin-top:2px;font-variant-numeric:tabular-nums}
+.stat span{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+.alts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.alt{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
+.alt.active{border-color:var(--accent);color:var(--accent)}
+.profile{margin-top:10px;height:58px;width:100%;display:block}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 10px;font-size:14px}
+.kv span{color:var(--muted)} .kv b{text-align:right;font-variant-numeric:tabular-nums}
+.good{color:var(--green)!important} .warn{color:var(--yellow)!important} .bad{color:var(--red)!important}
+
+/* Wetter */
+.wx-main{display:flex;align-items:center;gap:14px}
+.wx-icon{font-size:42px;line-height:1}
+.wx-temp{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums}
+.wx-wind{margin-left:auto;text-align:center}
+.compass{width:64px;height:64px}
+.factors{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.factor{display:flex;justify-content:space-between;background:var(--bg);border-radius:8px;padding:7px 10px;font-size:13.5px}
+.alert{border-radius:10px;padding:9px 12px;font-size:13.5px;margin-top:8px;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.35);color:#fde68a}
+.alert.bad{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.4);color:#fecaca!important}
+
+/* Akku */
+.batt-input{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.batt-input input[type=range]{flex:1;accent-color:var(--accent);height:30px}
+.batt-input input[type=number]{width:84px;text-align:center;font-weight:700;font-size:17px}
+.verdict{border-radius:12px;padding:14px;font-weight:700;font-size:16.5px;display:flex;gap:12px;align-items:center;margin-bottom:12px;line-height:1.3}
+.verdict .big{font-size:30px;line-height:1}
+.verdict small{display:block;font-weight:500;font-size:13px;opacity:.85;margin-top:3px}
+.verdict.green{background:rgba(34,197,94,.13);border:1px solid rgba(34,197,94,.45);color:#bbf7d0}
+.verdict.yellow{background:rgba(250,204,21,.12);border:1px solid rgba(250,204,21,.45);color:#fef08a}
+.verdict.red{background:rgba(239,68,68,.13);border:1px solid rgba(239,68,68,.5);color:#fecaca}
+.verdict.none{background:var(--bg);border:1px dashed var(--line);color:var(--muted);font-weight:500}
+.gauge{position:relative;height:26px;border-radius:8px;background:var(--bg);border:1px solid var(--line);display:flex;overflow:hidden;margin-bottom:6px}
+.gauge div{height:100%;transition:width .35s}
+.g-remain.green{background:var(--green)} .g-remain.yellow{background:var(--yellow)} .g-remain.red{background:var(--red)}
+.g-back{background:repeating-linear-gradient(135deg,#7c6bd6 0 6px,#6656c0 6px 12px)}
+.g-out{background:repeating-linear-gradient(135deg,#1fb5cc 0 6px,#178fa2 6px 12px)}
+.g-reserve{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff;opacity:.8}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+
+/* Archiv */
+.tour{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:8px}
+.tour-h{display:flex;gap:8px;align-items:baseline}
+.tour-h b{font-size:15px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tour-m{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin-top:5px}
+.tour-m b{color:var(--text);font-weight:650}
+.tour-a{display:flex;gap:6px;margin-top:8px}
+.spark{width:100%;height:70px;display:block;margin-top:8px}
+
+/* Wartung */
+.odo{text-align:center;padding:8px 0 4px}
+.odo b{font-size:40px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.mi{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:8px}
+.mi-h{display:flex;align-items:center;gap:8px}
+.mi-h b{flex:1}
+.bar{height:8px;border-radius:5px;background:var(--card2);overflow:hidden;margin:8px 0 6px}
+.bar i{display:block;height:100%;border-radius:5px}
+.mi-f{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.mi-f input{width:80px;min-height:32px;padding:4px 8px}
+
+/* Karten-Overlays */
+.map-tools{position:absolute;left:12px;top:12px;z-index:500;display:flex;flex-direction:column;gap:8px}
+.map-tools button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(22,26,35,.92);cursor:pointer;font-size:19px;backdrop-filter:blur(6px)}
+.click-mode{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;z-index:500;display:flex;background:rgba(16,19,26,.94);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;backdrop-filter:blur(6px)}
+.click-mode button{border:0;background:none;border-radius:9px;padding:9px 13px;cursor:pointer;font-weight:650;color:var(--muted);font-size:13.5px;white-space:nowrap}
+.click-mode button.active{background:var(--card2);color:var(--text)}
+.click-mode .a{color:var(--green)} .click-mode .b{color:var(--red)}
+.wind-badge{position:absolute;right:12px;bottom:18px;z-index:500;background:rgba(16,19,26,.94);border:1px solid var(--line);border-radius:12px;padding:6px 10px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650}
+.wind-badge svg{width:26px;height:26px}
+.busy{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:600;background:rgba(16,19,26,.95);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:13px;display:flex;gap:8px;align-items:center}
+.spinner{width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Leaflet im Dark-Look */
+.leaflet-container{background:var(--bg);font-family:var(--font)}
+.leaflet-bar a,.leaflet-control-layers{background:var(--card)!important;color:var(--text)!important;border-color:var(--line)!important}
+.leaflet-control-layers{border-radius:12px!important;border:1px solid var(--line)!important}
+.leaflet-control-layers-expanded{padding:10px 12px;color:var(--text)}
+.leaflet-control-layers-toggle{filter:invert(1) hue-rotate(180deg)}
+.leaflet-bar{border:1px solid var(--line)!important;border-radius:12px!important;overflow:hidden}
+.leaflet-bar a{width:40px!important;height:40px!important;line-height:40px!important}
+.leaflet-control-attribution{background:rgba(11,13,18,.75)!important;color:var(--dim)!important;font-size:10px}
+.leaflet-control-attribution a{color:var(--muted)!important}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+.pin{width:26px;height:26px;border-radius:50%;border:3px solid #fff;display:grid;place-items:center;font-weight:800;font-size:12px;color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.6)}
+.pin.a{background:var(--green)} .pin.b{background:var(--red)}
+.pin.home{background:#334155;border-color:var(--accent);width:22px;height:22px;font-size:11px}
+
+/* Modal + Toast */
+.modal{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:16px}
+.modal-box{width:min(480px,100%);max-height:92dvh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.modal-box h2{margin:0 0 12px;font-size:18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+#toasts{position:fixed;z-index:3000;left:50%;transform:translateX(-50%);bottom:20px;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:min(92vw,440px)}
+.toast{background:var(--card2);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:10px 14px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:tin .2s ease-out;width:100%}
+.toast.bad{border-left-color:var(--red)} .toast.ok{border-left-color:var(--green)}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+
+/* Smartphone */
+@media (max-width:820px){
+  #app{flex-direction:column}
+  #mapWrap{flex:none;height:44vh;height:44dvh;transition:height .25s}
+  #app.map-big #mapWrap{height:76dvh}
+  #panel{width:auto;flex:1;border-left:0;border-top:1px solid var(--line)}
+  .app-head{padding:10px 12px 8px}
+  .logo{font-size:17px}
+  .tabs{margin-top:8px}
+  .tab-body{padding:12px 10px calc(24px + env(safe-area-inset-bottom))}
+  .click-mode{bottom:30px}
+  .leaflet-control-attribution{font-size:9px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .click-mode button{padding:8px 10px;font-size:13px}
+  .wind-badge{bottom:auto;top:12px;right:62px}
+  .leaflet-control-zoom{display:none}
+}
+@media (min-width:821px){ #btnBig{display:none} }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="mapWrap">
+    <div id="map"></div>
+    <div class="map-tools">
+      <button id="btnLocate" title="Mein Standort als Start">◎</button>
+      <button id="btnHome" title="Zuhause als Start">⌂</button>
+      <button id="btnFit" title="Route ganz anzeigen">⤢</button>
+      <button id="btnBig" title="Karte vergrößern">⇕</button>
+    </div>
+    <div class="click-mode" id="clickMode">
+      <button data-mode="start" class="active"><span class="a">●</span> Start antippen</button>
+      <button data-mode="end"><span class="b">●</span> Ziel antippen</button>
+    </div>
+    <div class="wind-badge hidden" id="windBadge"></div>
+    <div class="busy hidden" id="busy"><div class="spinner"></div><span id="busyText">Lade …</span></div>
+  </div>
+
+  <aside id="panel">
+    <header class="app-head">
+      <div class="logo">⚡ Scooter<span>Touren</span><small id="homeLabel">NÖ</small></div>
+      <nav class="tabs">
+        <button class="tab active" data-tab="plan">Planen</button>
+        <button class="tab" data-tab="archive">Archiv</button>
+        <button class="tab" data-tab="maint">Wartung<span class="badge hidden" id="maintBadge"></span></button>
+        <button class="tab" data-tab="settings">⚙︎</button>
+      </nav>
+    </header>
+
+    <!-- ═════════ PLANEN ═════════ -->
+    <section class="tab-body active" id="tab-plan">
+      <div class="card">
+        <div class="card-h"><h3>Route</h3><span class="right muted small" id="routeSrc"></span></div>
+        <div class="search">
+          <div class="row"><span class="dot a"></span><input type="text" id="qStart" placeholder="Start suchen (z. B. Münchendorf)" autocomplete="off"><button class="btn icon-btn" data-search="start" title="Suchen">⌕</button></div>
+          <div class="results hidden" id="resStart"></div>
+        </div>
+        <div class="search">
+          <div class="row"><span class="dot b"></span><input type="text" id="qEnd" placeholder="Ziel suchen (z. B. Laxenburg)" autocomplete="off"><button class="btn icon-btn" data-search="end" title="Suchen">⌕</button></div>
+          <div class="results hidden" id="resEnd"></div>
+        </div>
+        <div class="row" style="margin-top:4px">
+          <button class="btn sm ghost" id="btnSwap">⇅ Tauschen</button>
+          <button class="btn sm ghost" id="btnClear">✕ Leeren</button>
+          <div class="toggle" style="margin-left:auto" id="tripToggle">
+            <button data-trip="round" class="active">Hin &amp; zurück</button>
+            <button data-trip="oneway">Nur hin</button>
+          </div>
+        </div>
+        <div class="lbl" style="margin-top:12px">Schnellziele Triestingau &amp; Umgebung</div>
+        <div class="chips" id="quickChips"></div>
+
+        <div id="routeInfo" class="hidden" style="margin-top:12px">
+          <div class="stats">
+            <div class="stat"><span>Strecke</span><b id="rDist">—</b></div>
+            <div class="stat"><span>Fahrzeit</span><b id="rTime">—</b></div>
+            <div class="stat"><span>Anstieg</span><b id="rAsc">—</b></div>
+          </div>
+          <div class="alts" id="alts"></div>
+          <svg class="profile" id="profile" viewBox="0 0 300 58" preserveAspectRatio="none"></svg>
+          <div class="row" style="margin-top:10px">
+            <label class="lbl" for="speed" style="white-space:nowrap">Ø Tempo</label>
+            <input type="range" id="speed" min="10" max="25" step="1" style="flex:1;accent-color:var(--accent)">
+            <b id="speedVal" class="num" style="width:68px;text-align:right">20 km/h</b>
+          </div>
+        </div>
+        <p class="muted small" id="routeHint" style="margin:10px 0 0">Tipp: Auf der Karte erst den Start, dann das Ziel antippen – die Route wird automatisch über Radwege berechnet. Marker lassen sich verschieben.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h3>Wetter &amp; Gegenwind</h3><span class="right muted small" id="wxPlace"></span></div>
+        <div class="field" style="margin-bottom:12px">
+          <select id="depSel"><option value="now">Abfahrt: jetzt</option></select>
+        </div>
+        <div id="wxBody"><div class="muted">Lade Wetter …</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h3>Akku &amp; Reichweite</h3><span class="right muted small" id="baseSrc"></span></div>
+        <div class="batt-input">
+          <span style="font-size:22px">🔋</span>
+          <input type="range" id="battRange" min="0" max="100" step="1">
+          <input type="number" id="battNum" min="0" max="100" step="1">
+        </div>
+        <div class="verdict none" id="verdict">Wähle eine Route, um zu prüfen, ob der Akku reicht.</div>
+        <div class="gauge" id="gauge"><div class="g-remain" id="gRemain"></div><div class="g-back" id="gBack"></div><div class="g-out" id="gOut"></div><div class="g-reserve" id="gReserve"></div></div>
+        <div class="legend"><span><i style="background:var(--green)"></i>Rest zuhause</span><span><i class="g-back"></i>Rückweg</span><span><i class="g-out"></i>Hinweg</span><span><i style="background:#fff"></i>Mindest-Reserve</span></div>
+        <div class="kv" id="battKv"></div>
+      </div>
+
+      <button class="btn primary block" id="btnSaveTour">＋ Gefahrene Tour speichern</button>
+    </section>
+
+    <!-- ═════════ ARCHIV ═════════ -->
+    <section class="tab-body" id="tab-archive">
+      <div class="card">
+        <div class="card-h"><h3>Dein echter Verbrauch</h3></div>
+        <div class="stats">
+          <div class="stat"><span>Touren</span><b id="aCount">0</b></div>
+          <div class="stat"><span>Gesamt</span><b id="aKm">0 km</b></div>
+          <div class="stat"><span>% / km</span><b id="aPct">—</b></div>
+        </div>
+        <svg class="spark" id="spark" viewBox="0 0 300 70" preserveAspectRatio="none"></svg>
+        <p class="muted small" id="learnInfo" style="margin:8px 0 0"></p>
+      </div>
+      <div class="row" style="margin-bottom:12px">
+        <button class="btn primary" id="btnManualTour" style="flex:1">＋ Tour manuell eintragen</button>
+      </div>
+      <div id="tourList"></div>
+    </section>
+
+    <!-- ═════════ WARTUNG ═════════ -->
+    <section class="tab-body" id="tab-maint">
+      <div class="card">
+        <div class="odo"><div class="lbl">Kilometerstand</div><b id="odo">0</b> <span class="muted">km</span></div>
+        <div class="row" style="margin-top:10px">
+          <input type="number" id="odoSet" placeholder="Tacho-Stand eingeben" min="0" step="0.1">
+          <button class="btn" id="btnOdoSet">Übernehmen</button>
+        </div>
+        <p class="muted small" style="margin:8px 0 0">Der Stand zählt automatisch alle gespeicherten Touren mit. Gleiche ihn ab und zu mit dem Tacho deines Scooters ab.</p>
+      </div>
+      <div id="maintList"></div>
+      <div class="card">
+        <div class="card-h"><h3>Eigene Wartung hinzufügen</h3></div>
+        <div class="row">
+          <input type="text" id="mName" placeholder="z. B. Akku-Kontakte reinigen">
+          <input type="number" id="mInt" placeholder="km" style="width:90px" min="1">
+          <button class="btn" id="btnAddMaint">＋</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═════════ EINSTELLUNGEN ═════════ -->
+    <section class="tab-body" id="tab-settings">
+      <div class="card">
+        <div class="card-h"><h3>Scooter</h3></div>
+        <div class="field"><label for="sModel">Modell</label><select id="sModel"></select></div>
+        <div class="grid2">
+          <div class="field"><label for="sRange">Herstellerreichweite (km)</label><input type="number" id="sRange" min="5" max="200" step="1"></div>
+          <div class="field"><label for="sReal">Realitäts-Faktor (%)</label><input type="number" id="sReal" min="30" max="100" step="1"></div>
+          <div class="field"><label for="sWeight">Fahrer + Scooter (kg)</label><input type="number" id="sWeight" min="40" max="200" step="1"></div>
+          <div class="field"><label for="sReserve">Mindest-Reserve (%)</label><input type="number" id="sReserve" min="0" max="50" step="1"></div>
+        </div>
+        <label class="row" style="gap:10px;cursor:pointer"><input type="checkbox" id="sLearn" style="width:20px;height:20px;accent-color:var(--accent)"> Gelernten Verbrauch aus dem Archiv verwenden (ab 3 Touren)</label>
+        <p class="muted small" style="margin:10px 0 0">Herstellerangaben gelten für Idealbedingungen (leichter Fahrer, Ebene, gemäßigtes Tempo). Der Realitäts-Faktor rechnet das auf Alltagswerte herunter, bis genug eigene Touren gespeichert sind.</p>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Zuhause</h3></div>
+        <div class="field"><select id="sHome"></select></div>
+        <button class="btn sm" id="btnHomeFromStart">Aktuellen Startpunkt als Zuhause speichern</button>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Daten</h3></div>
+        <p class="muted small" style="margin:0 0 10px">Alles wird nur lokal in diesem Browser gespeichert (localStorage). Mit dem Backup kannst du die Daten z. B. vom PC aufs Handy übertragen.</p>
+        <div class="row" style="flex-wrap:wrap">
+          <button class="btn" id="btnExport">⇩ Backup exportieren</button>
+          <label class="btn" style="cursor:pointer">⇧ Backup laden<input type="file" id="fileImport" accept="application/json,.json" hidden></label>
+          <button class="btn danger" id="btnReset">Alles löschen</button>
+        </div>
+      </div>
+      <p class="muted small">Karten: © OpenStreetMap-Mitwirkende, CARTO, CyclOSM, Waymarked Trails · Suche: Nominatim · Routing: OSRM (FOSSGIS) · Wetter &amp; Höhe: Open-Meteo</p>
+    </section>
+  </aside>
+</div>
+
+<!-- Tour speichern -->
+<div class="modal hidden" id="modal">
+  <div class="modal-box">
+    <h2 id="mTitle">Tour speichern</h2>
+    <div class="field"><label for="tName">Name</label><input type="text" id="tName"></div>
+    <div class="grid2">
+      <div class="field"><label for="tDate">Datum</label><input type="date" id="tDate"></div>
+      <div class="field"><label for="tKm">Gefahrene km (gesamt)</label><input type="number" id="tKm" min="0" step="0.1"></div>
+      <div class="field"><label for="tStart">Akku vorher (%)</label><input type="number" id="tStart" min="0" max="100" step="1"></div>
+      <div class="field"><label for="tEnd">Akku nachher (%)</label><input type="number" id="tEnd" min="0" max="100" step="1"></div>
+      <div class="field"><label for="tSpeed">Ø Tempo (km/h)</label><input type="number" id="tSpeed" min="5" max="30" step="1"></div>
+      <div class="field"><label for="tTemp">Temperatur (°C)</label><input type="number" id="tTemp" min="-20" max="45" step="1"></div>
+    </div>
+    <div class="field"><label for="tNote">Notiz</label><textarea id="tNote" placeholder="z. B. starker Gegenwind am Rückweg, Schotter bei …"></textarea></div>
+    <p class="muted small" id="tCalc" style="margin:0 0 12px"></p>
+    <div class="row"><button class="btn ghost" id="btnCancel" style="flex:1">Abbrechen</button><button class="btn primary" id="btnTourOk" style="flex:2">Speichern</button></div>
+  </div>
+</div>
+<div id="toasts"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+'use strict';
+/* ════════════════════════════════════════════════════════════════
+   Scooter-Touren NÖ – Routing, Wetter, Akku, Archiv & Wartung
+   ════════════════════════════════════════════════════════════════ */
+
+// ───────── Konstanten ─────────
+const KEY = 'scooterTouren.v1';
+const HOMES = {
+  muenchendorf: { name: 'Münchendorf', lat: 48.0336, lon: 16.3836 },
+  himberg:      { name: 'Himberg',     lat: 48.0834, lon: 16.4378 },
+  schwechat:    { name: 'Schwechat',   lat: 48.1411, lon: 16.4767 },
+};
+const MODELS = {
+  air6:        { name: 'Pure Air6 Suspension (bis 45 km)', range: 45 },
+  air6proplus: { name: 'Pure Air6 Pro+ Suspension (bis 75 km)', range: 75 },
+  air6ultra:   { name: 'Pure Air6 Ultra Suspension (bis 90 km)', range: 90 },
+  custom:      { name: 'Eigenes Modell / eigener Wert', range: null },
+};
+const QUICK = ['Münchendorf', 'Himberg', 'Schwechat', 'Achau', 'Laxenburg', 'Biedermannsdorf', 'Trumau', 'Tattendorf', 'Oberwaltersdorf', 'Ebreichsdorf', 'Baden'];
+const DEFAULT_MAINT = [
+  { id: 'tyre',  name: 'Reifendruck / Reifen prüfen',            interval: 100,  last: 0 },
+  { id: 'light', name: 'Licht, Klingel & Kabel checken',         interval: 200,  last: 0 },
+  { id: 'brake', name: 'Bremsen prüfen / nachstellen',           interval: 250,  last: 0 },
+  { id: 'bolts', name: 'Schrauben & Klappmechanismus nachziehen', interval: 300,  last: 0 },
+  { id: 'tread', name: 'Reifenprofil & Verschleiß ansehen',      interval: 1000, last: 0 },
+];
+const DEFAULT_SETTINGS = {
+  model: 'air6proplus', maxRange: 75, realFactor: 70, reserve: 15, weight: 95, speed: 20,
+  homeKey: 'muenchendorf', customHome: null, useLearned: true, odoOffset: 0, battery: 100, roundTrip: true,
+};
+// Physik-Annahmen für die Schätzung
+const WH_PER_KM = 12;     // typischer Flachverbrauch E-Scooter bei ~20 km/h
+const DRIVE_EFF = 0.75;   // Wirkungsgrad Motor/Akku bei Steigung
+const AERO_SHARE = 0.40;  // Anteil Luftwiderstand am Verbrauch bei Windstille (~20 km/h, stehender Fahrer)
+const GROUND_WIND = 0.65; // Wind in Fahrhöhe (~1,5 m) ≈ 65 % des 10-m-Messwerts
+
+// ───────── Hilfsfunktionen ─────────
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const rad = (d) => (d * Math.PI) / 180;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const nf = (v, d = 1) => (v == null || isNaN(v) ? '—' : Number(v).toLocaleString('de-AT', { minimumFractionDigits: d, maximumFractionDigits: d }));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDur = (min) => { if (min == null || !isFinite(min)) return '—'; const m = Math.round(min); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const compassTxt = (deg) => ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+
+function haversine(a, b) {
+  const R = 6371;
+  const dLat = rad(b[0] - a[0]), dLon = rad(b[1] - a[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function bearing(a, b) {
+  const y = Math.sin(rad(b[1] - a[1])) * Math.cos(rad(b[0]));
+  const x = Math.cos(rad(a[0])) * Math.sin(rad(b[0])) - Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(rad(b[1] - a[1]));
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+async function fetchJson(url, timeout = 15000) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), timeout);
+  try {
+    const r = await fetch(url, { signal: ctl.signal, headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+function toast(msg, cls = '', ms = 3800) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + cls; el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), ms);
+}
+let busyCount = 0;
+function busy(on, text) {
+  busyCount = Math.max(0, busyCount + (on ? 1 : -1));
+  if (text) $('#busyText').textContent = text;
+  $('#busy').classList.toggle('hidden', busyCount === 0);
+}
+
+// ───────── Speicher ─────────
+function load() {
+  let st = null;
+  try { st = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  return {
+    settings: { ...DEFAULT_SETTINGS, ...(st?.settings || {}) },
+    tours: Array.isArray(st?.tours) ? st.tours : [],
+    maint: Array.isArray(st?.maint) ? st.maint : structuredClone(DEFAULT_MAINT),
+    lastRoute: st?.lastRoute || null,
+    geoCache: st?.geoCache || {},
+  };
+}
+let S = load();
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { toast('Speichern nicht möglich: ' + e.message, 'bad'); }
+}
+const home = () => S.settings.homeKey === 'custom' && S.settings.customHome ? S.settings.customHome : HOMES[S.settings.homeKey] || HOMES.muenchendorf;
+
+// ───────── Laufzeit-Zustand ─────────
+const P = {
+  start: null, end: null,        // {lat, lon, label}
+  routes: [], sel: 0,            // berechnete Routen
+  weather: null, wxKey: null, dep: 'now',
+  mode: 'start', token: 0,
+  shownTour: null,
+};
+
+// ═════════════════ KARTE ═════════════════
+const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([home().lat, home().lon], 12);
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+const baseDark = L.tileLayer('https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg', {
+  maxZoom: 19,
+  attribution: '© basemap.at'
+}).addTo(map);
+const baseCyclosm = L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', {
+  subdomains: 'abc', maxZoom: 20, attribution: '© OpenStreetMap-Mitwirkende · Stil: <a href="https://www.cyclosm.org">CyclOSM</a>',
+});
+const baseOsm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap-Mitwirkende' });
+const cycleRoutes = L.tileLayer('https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png', {
+  maxZoom: 18, opacity: 0.8, attribution: 'Radrouten © <a href="https://cycling.waymarkedtrails.org">Waymarked Trails</a>',
+}).addTo(map);
+L.control.layers(
+  { 'Dunkel': baseDark, 'CyclOSM (Radkarte)': baseCyclosm, 'OSM Standard': baseOsm },
+  { 'Beschilderte Radrouten': cycleRoutes },
+  { position: 'topright' },
+).addTo(map);
+
+const pinIcon = (cls, txt) => L.divIcon({ className: '', html: `<div class="pin ${cls}">${txt}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
+const markers = { start: null, end: null, home: null };
+const routeLayer = L.layerGroup().addTo(map);
+const tourLayer = L.layerGroup().addTo(map);
+
+function drawHome() {
+  const h = home();
+  if (markers.home) markers.home.remove();
+  markers.home = L.marker([h.lat, h.lon], { icon: L.divIcon({ className: '', html: '<div class="pin home">⌂</div>', iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, keyboard: false }).addTo(map);
+  $('#homeLabel').textContent = 'Zuhause: ' + h.name;
+}
+
+function setMarker(which) {
+  const p = P[which];
+  if (markers[which]) { markers[which].remove(); markers[which] = null; }
+  if (!p) return;
+  const m = L.marker([p.lat, p.lon], { icon: pinIcon(which === 'start' ? 'a' : 'b', which === 'start' ? 'A' : 'B'), draggable: true, autoPan: true }).addTo(map);
+  m.on('dragend', () => { const ll = m.getLatLng(); setPoint(which, ll.lat, ll.lng, null); });
+  markers[which] = m;
+}
+
+function setMode(mode) {
+  P.mode = mode;
+  $$('#clickMode button').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+}
+$$('#clickMode button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); setMode(b.dataset.mode); }));
+L.DomEvent.disableClickPropagation($('#clickMode'));
+L.DomEvent.disableClickPropagation($('.map-tools'));
+
+map.on('click', (e) => {
+  const which = P.mode;
+  setPoint(which, e.latlng.lat, e.latlng.lng, null);
+  if (which === 'start') setMode('end');
+});
+
+// ═════════════════ GEOCODING (Nominatim) ═════════════════
+let nomNext = 0;
+async function nominatim(path, params) {
+  const wait = Math.max(0, nomNext - Date.now());
+  nomNext = Math.max(Date.now(), nomNext) + 1100; // max. 1 Anfrage/Sekunde (Nutzungsrichtlinie)
+  if (wait) await sleep(wait);
+  const qs = new URLSearchParams({ format: 'jsonv2', 'accept-language': 'de', ...params });
+  return fetchJson(`https://nominatim.openstreetmap.org/${path}?${qs}`);
+}
+function shortLabel(r) {
+  const a = r.address || {};
+  const place = a.village || a.town || a.city || a.municipality || a.suburb || a.hamlet || '';
+  const street = a.road ? a.road + (a.house_number ? ' ' + a.house_number : '') : '';
+  const name = r.name && r.name !== place && r.name !== a.road ? r.name : '';
+  return [name || street, place].filter(Boolean).join(', ') || (r.display_name || '').split(',').slice(0, 2).join(',');
+}
+async function searchPlaces(q) {
+  return nominatim('search', { q, limit: 6, addressdetails: 1, countrycodes: 'at', viewbox: '15.7,48.45,17.15,47.65', bounded: 0 });
+}
+async function reverseLabel(lat, lon) {
+  try { const r = await nominatim('reverse', { lat, lon, zoom: 17, addressdetails: 1 }); return shortLabel(r); }
+  catch { return `${lat.toFixed(4)}, ${lon.toFixed(4)}`; }
+}
+
+async function doSearch(which) {
+  const input = which === 'start' ? $('#qStart') : $('#qEnd');
+  const box = which === 'start' ? $('#resStart') : $('#resEnd');
+  const q = input.value.trim();
+  if (q.length < 2) return;
+  box.classList.remove('hidden');
+  box.innerHTML = '<button disabled>Suche …</button>';
+  try {
+    const res = await searchPlaces(q);
+    if (!res.length) { box.innerHTML = '<button disabled>Nichts gefunden – anders schreiben?</button>'; return; }
+    box.innerHTML = res.map((r, i) => `<button data-i="${i}">${esc(shortLabel(r))}<small>${esc(r.display_name)}</small></button>`).join('');
+    box.onclick = (e) => {
+      const b = e.target.closest('button[data-i]'); if (!b) return;
+      const r = res[+b.dataset.i];
+      box.classList.add('hidden');
+      setPoint(which, +r.lat, +r.lon, shortLabel(r));
+      map.setView([+r.lat, +r.lon], Math.max(map.getZoom(), 13));
+    };
+  } catch (e) { box.innerHTML = `<button disabled>Suche fehlgeschlagen (${esc(e.message)})</button>`; }
+}
+$$('[data-search]').forEach((b) => b.addEventListener('click', () => doSearch(b.dataset.search)));
+$('#qStart').addEventListener('keydown', (e) => { if (e.key === 'Enter') doSearch('start'); });
+$('#qEnd').addEventListener('keydown', (e) => { if (e.key === 'Enter') doSearch('end'); });
+document.addEventListener('click', (e) => { if (!e.target.closest('.search')) $$('.results').forEach((r) => r.classList.add('hidden')); });
+
+async function geocodeQuick(name) {
+  if (S.geoCache[name]) return S.geoCache[name];
+  const res = await searchPlaces(`${name}, Niederösterreich`);
+  if (!res.length) throw new Error('nicht gefunden');
+  const g = { lat: +res[0].lat, lon: +res[0].lon };
+  S.geoCache[name] = g; save();
+  return g;
+}
+$('#quickChips').innerHTML = QUICK.map((n) => `<button class="chip" data-q="${esc(n)}">${esc(n)}</button>`).join('');
+$('#quickChips').addEventListener('click', async (e) => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  const name = b.dataset.q;
+  try {
+    busy(true, `Suche ${name} …`);
+    const g = await geocodeQuick(name);
+    const which = P.start ? 'end' : 'start';
+    setPoint(which, g.lat, g.lon, name);
+  } catch (err) { toast(`${name}: ${err.message}`, 'bad'); }
+  finally { busy(false); }
+});
+
+// ═════════════════ PUNKTE SETZEN ═════════════════
+async function setPoint(which, lat, lon, label) {
+  P[which] = { lat, lon, label: label || `${lat.toFixed(4)}, ${lon.toFixed(4)}` };
+  setMarker(which);
+  (which === 'start' ? $('#qStart') : $('#qEnd')).value = P[which].label;
+  saveLastRoute();
+  computeRoute();
+  if (!label) {
+    const pt = P[which];
+    const l = await reverseLabel(lat, lon);
+    if (P[which] === pt) { pt.label = l; (which === 'start' ? $('#qStart') : $('#qEnd')).value = l; saveLastRoute(); }
+  }
+}
+function saveLastRoute() {
+  S.lastRoute = { start: P.start, end: P.end };
+  save();
+}
+$('#btnSwap').addEventListener('click', () => {
+  [P.start, P.end] = [P.end, P.start];
+  setMarker('start'); setMarker('end');
+  $('#qStart').value = P.start?.label || ''; $('#qEnd').value = P.end?.label || '';
+  saveLastRoute(); computeRoute();
+});
+$('#btnClear').addEventListener('click', () => {
+  P.start = P.end = null; P.routes = [];
+  setMarker('start'); setMarker('end'); routeLayer.clearLayers();
+  $('#qStart').value = $('#qEnd').value = '';
+  setMode('start'); saveLastRoute(); renderRoute(); refreshWeather(); renderPlan();
+});
+$('#btnHome').addEventListener('click', () => { const h = home(); setPoint('start', h.lat, h.lon, h.name); map.setView([h.lat, h.lon], 13); setMode('end'); });
+$('#btnLocate').addEventListener('click', () => {
+  if (!navigator.geolocation) return toast('Standort wird von diesem Browser nicht unterstützt.', 'bad');
+  busy(true, 'Suche Standort …');
+  navigator.geolocation.getCurrentPosition(
+    (pos) => { busy(false); setPoint('start', pos.coords.latitude, pos.coords.longitude, null); map.setView([pos.coords.latitude, pos.coords.longitude], 14); setMode('end'); },
+    (err) => { busy(false); toast('Standort nicht verfügbar: ' + err.message, 'bad'); },
+    { enableHighAccuracy: true, timeout: 12000 },
+  );
+});
+$('#btnFit').addEventListener('click', fitRoute);
+$('#btnBig').addEventListener('click', () => { $('#app').classList.toggle('map-big'); setTimeout(() => map.invalidateSize(), 300); });
+function fitRoute() {
+  const r = P.routes[P.sel];
+  if (r) map.fitBounds(L.latLngBounds(r.coords), { padding: [40, 40] });
+  else if (P.start) map.setView([P.start.lat, P.start.lon], 13);
+}
+
+// ═════════════════ ROUTING (OSRM Fahrrad) ═════════════════
+async function computeRoute() {
+  if (!P.start || !P.end) { P.routes = []; routeLayer.clearLayers(); renderRoute(); renderPlan(); return; }
+  const token = ++P.token;
+  const coords = `${P.start.lon.toFixed(6)},${P.start.lat.toFixed(6)};${P.end.lon.toFixed(6)},${P.end.lat.toFixed(6)}`;
+  const q = '?overview=full&geometries=geojson&alternatives=true&steps=false';
+  busy(true, 'Berechne Radroute …');
+  let data = null, src = 'OSRM Fahrrad (FOSSGIS)';
+  try {
+    data = await fetchJson(`https://routing.openstreetmap.de/routed-bike/route/v1/driving/${coords}${q}`);
+  } catch (e1) {
+    try {
+      data = await fetchJson(`https://router.project-osrm.org/route/v1/bike/${coords}${q}`);
+      src = 'OSRM Demo-Server (Ersatz)';
+      toast('Fahrrad-Server nicht erreichbar – Ersatzserver verwendet, Route kann von Radwegen abweichen.', '', 6000);
+    } catch (e2) { data = null; }
+  }
+  if (token !== P.token) { busy(false); return; }
+  if (!data || data.code !== 'Ok' || !data.routes?.length) {
+    busy(false); P.routes = []; routeLayer.clearLayers(); renderRoute(); renderPlan();
+    toast('Keine Route gefunden. Punkte näher an einen Weg setzen?', 'bad'); return;
+  }
+  P.routes = data.routes.slice(0, 3).map((r) => analyzeGeometry({
+    coords: r.geometry.coordinates.map(([lon, lat]) => [lat, lon]),
+    distKm: r.distance / 1000,
+    osrmMin: r.duration / 60,
+  }));
+  P.sel = 0;
+  $('#routeSrc').textContent = src;
+  drawRoutes(); fitRoute(); renderRoute(); renderPlan();
+  busy(false);
+  refreshWeather();
+  for (const r of P.routes) {
+    await loadElevation(r);
+    if (token !== P.token) return;
+    renderRoute(); renderPlan();
+  }
+}
+
+/** Segmente mit Länge + Fahrtrichtung für die Gegenwind-Berechnung */
+function analyzeGeometry(r) {
+  const segs = [];
+  for (let i = 1; i < r.coords.length; i++) {
+    const len = haversine(r.coords[i - 1], r.coords[i]);
+    if (len > 0.002) segs.push({ len, brg: bearing(r.coords[i - 1], r.coords[i]) });
+  }
+  r.segs = segs;
+  r.ascent = null; r.descent = null; r.elev = null;
+  return r;
+}
+
+/** Höhenprofil über die Open-Meteo Elevation API (bis 100 Punkte) */
+async function loadElevation(r) {
+  if (r.elev) return;
+  const cum = [0];
+  for (let i = 1; i < r.coords.length; i++) cum.push(cum[i - 1] + haversine(r.coords[i - 1], r.coords[i]));
+  const total = cum[cum.length - 1];
+  const n = Math.min(100, Math.max(2, Math.ceil(total / 0.1)));
+  const pts = [];
+  let j = 0;
+  for (let k = 0; k < n; k++) {
+    const d = (total * k) / (n - 1);
+    while (j < cum.length - 2 && cum[j + 1] < d) j++;
+    const f = cum[j + 1] > cum[j] ? (d - cum[j]) / (cum[j + 1] - cum[j]) : 0;
+    const a = r.coords[j], b = r.coords[j + 1] || a;
+    pts.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+  }
+  try {
+    const url = `https://api.open-meteo.com/v1/elevation?latitude=${pts.map((p) => p[0].toFixed(5)).join(',')}&longitude=${pts.map((p) => p[1].toFixed(5)).join(',')}`;
+    const data = await fetchJson(url);
+    let e = data.elevation;
+    if (!Array.isArray(e) || e.length !== pts.length) throw new Error('keine Höhendaten');
+    e = e.map((_, i) => (e[Math.max(0, i - 1)] + e[i] + e[Math.min(e.length - 1, i + 1)]) / 3); // glätten
+    let up = 0, down = 0;
+    for (let i = 1; i < e.length; i++) { const d = e[i] - e[i - 1]; if (d > 0) up += d; else down -= d; }
+    r.elev = e; r.ascent = up; r.descent = down;
+  } catch { r.elev = []; r.ascent = 0; r.descent = 0; r.elevFailed = true; }
+}
+
+function drawRoutes() {
+  routeLayer.clearLayers();
+  P.routes.forEach((r, i) => {
+    if (i === P.sel) return;
+    L.polyline(r.coords, { color: '#64748b', weight: 5, opacity: 0.55 }).on('click', (e) => { L.DomEvent.stop(e); selectRoute(i); }).addTo(routeLayer);
+  });
+  const r = P.routes[P.sel];
+  if (!r) return;
+  L.polyline(r.coords, { color: '#22d3ee', weight: 12, opacity: 0.18, interactive: false }).addTo(routeLayer);
+  L.polyline(r.coords, { color: '#22d3ee', weight: 5, opacity: 0.95, interactive: false }).addTo(routeLayer);
+}
+function selectRoute(i) { P.sel = i; drawRoutes(); renderRoute(); renderPlan(); }
+
+function renderRoute() {
+  const r = P.routes[P.sel];
+  $('#routeInfo').classList.toggle('hidden', !r);
+  $('#routeHint').classList.toggle('hidden', !!r);
+  if (!r) { $('#routeSrc').textContent = ''; return; }
+  const round = S.settings.roundTrip;
+  const km = r.distKm * (round ? 2 : 1);
+  $('#rDist').textContent = `${nf(km)} km`;
+  $('#rTime').textContent = fmtDur((km / S.settings.speed) * 60);
+  $('#rAsc').textContent = r.ascent == null ? '…' : `${Math.round(r.ascent + (round ? r.descent : 0))} m`;
+  $('#alts').innerHTML = P.routes.length > 1 ? P.routes.map((x, i) => `<button class="alt ${i === P.sel ? 'active' : ''}" data-i="${i}">${i === 0 ? 'Empfohlen' : 'Alternative ' + i} · ${nf(x.distKm)} km</button>`).join('') : '';
+  // Höhenprofil
+  const svg = $('#profile');
+  if (r.elev && r.elev.length > 1) {
+    const min = Math.min(...r.elev), max = Math.max(...r.elev), span = Math.max(10, max - min);
+    const pts = r.elev.map((v, i) => `${((i / (r.elev.length - 1)) * 300).toFixed(1)},${(54 - ((v - min) / span) * 46).toFixed(1)}`);
+    svg.innerHTML = `<defs><linearGradient id="eg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity=".35"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></linearGradient></defs>
+      <polygon points="0,58 ${pts.join(' ')} 300,58" fill="url(#eg)"/><polyline points="${pts.join(' ')}" fill="none" stroke="#22d3ee" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+      <text x="4" y="11" fill="#8a93a8" font-size="9">${Math.round(max)} m</text><text x="4" y="55" fill="#8a93a8" font-size="9">${Math.round(min)} m</text>`;
+    svg.classList.remove('hidden');
+  } else svg.classList.add('hidden');
+}
+$('#alts').addEventListener('click', (e) => { const b = e.target.closest('.alt'); if (b) selectRoute(+b.dataset.i); });
+
+$$('#tripToggle button').forEach((b) => b.addEventListener('click', () => {
+  S.settings.roundTrip = b.dataset.trip === 'round'; save();
+  $$('#tripToggle button').forEach((x) => x.classList.toggle('active', x === b));
+  renderRoute(); renderPlan();
+}));
+$('#speed').addEventListener('input', (e) => {
+  S.settings.speed = +e.target.value; $('#speedVal').textContent = `${S.settings.speed} km/h`;
+  save(); renderRoute(); renderPlan();
+});
+
+// ═════════════════ WETTER (Open-Meteo) ═════════════════
+const WMO = {
+  0: ['☀️', 'Klar'], 1: ['🌤️', 'Überwiegend klar'], 2: ['⛅', 'Teils bewölkt'], 3: ['☁️', 'Bedeckt'],
+  45: ['🌫️', 'Nebel'], 48: ['🌫️', 'Reifnebel'], 51: ['🌦️', 'Leichter Niesel'], 53: ['🌦️', 'Nieselregen'], 55: ['🌧️', 'Starker Niesel'],
+  56: ['🧊', 'Gefrierender Niesel'], 57: ['🧊', 'Gefrierender Niesel'], 61: ['🌦️', 'Leichter Regen'], 63: ['🌧️', 'Regen'], 65: ['🌧️', 'Starker Regen'],
+  66: ['🧊', 'Gefrierender Regen'], 67: ['🧊', 'Gefrierender Regen'], 71: ['🌨️', 'Leichter Schnee'], 73: ['🌨️', 'Schnee'], 75: ['❄️', 'Starker Schnee'],
+  77: ['❄️', 'Schneegriesel'], 80: ['🌦️', 'Regenschauer'], 81: ['🌧️', 'Regenschauer'], 82: ['⛈️', 'Heftige Schauer'], 85: ['🌨️', 'Schneeschauer'],
+  86: ['🌨️', 'Schneeschauer'], 95: ['⛈️', 'Gewitter'], 96: ['⛈️', 'Gewitter mit Hagel'], 99: ['⛈️', 'Gewitter mit Hagel'],
+};
+function weatherPoint() {
+  const r = P.routes[P.sel];
+  if (r) { const m = r.coords[Math.floor(r.coords.length / 2)]; return { lat: m[0], lon: m[1], name: 'Routenmitte' }; }
+  if (P.start) return { lat: P.start.lat, lon: P.start.lon, name: P.start.label };
+  const h = home(); return { lat: h.lat, lon: h.lon, name: h.name };
+}
+async function refreshWeather(force = false) {
+  const pt = weatherPoint();
+  const key = `${pt.lat.toFixed(2)},${pt.lon.toFixed(2)}`;
+  if (!force && P.weather && P.wxKey === key && Date.now() - P.weather.fetched < 10 * 60 * 1000) { $('#wxPlace').textContent = pt.name; return renderWeather(); }
+  $('#wxPlace').textContent = pt.name;
+  try {
+    const url = 'https://api.open-meteo.com/v1/forecast?' + new URLSearchParams({
+      latitude: pt.lat.toFixed(4), longitude: pt.lon.toFixed(4),
+      current: 'temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
+      hourly: 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
+      wind_speed_unit: 'kmh', timezone: 'Europe/Vienna', forecast_days: 2,
+    });
+    const d = await fetchJson(url);
+    P.weather = { ...d, fetched: Date.now() }; P.wxKey = key;
+    buildDepOptions();
+  } catch (e) {
+    if (!P.weather) $('#wxBody').innerHTML = `<div class="alert bad">Wetter konnte nicht geladen werden (${esc(e.message)}). Die Akku-Rechnung läuft ohne Wetter-Faktor.</div>`;
+  }
+  renderWeather(); renderPlan();
+}
+function buildDepOptions() {
+  const sel = $('#depSel'); const keep = P.dep;
+  const h = P.weather?.hourly; if (!h) return;
+  const nowIso = P.weather.current?.time || '';
+  const nowHour = nowIso.slice(0, 13);
+  let opts = '<option value="now">Abfahrt: jetzt</option>';
+  let count = 0;
+  h.time.forEach((t, i) => {
+    if (t.slice(0, 13) <= nowHour || count >= 24) return;
+    count++;
+    const d = new Date(t);
+    const day = t.slice(0, 10) === nowIso.slice(0, 10) ? 'heute' : 'morgen';
+    opts += `<option value="${i}">Abfahrt: ${day} ${String(d.getHours()).padStart(2, '0')}:00</option>`;
+  });
+  sel.innerHTML = opts;
+  sel.value = [...sel.options].some((o) => o.value === keep) ? keep : 'now';
+  P.dep = sel.value;
+}
+$('#depSel').addEventListener('change', (e) => { P.dep = e.target.value; renderWeather(); renderPlan(); });
+
+/** Wetter zum gewählten Abfahrtszeitpunkt */
+function wx() {
+  const W = P.weather; if (!W) return null;
+  if (P.dep === 'now' || !W.hourly) {
+    const c = W.current;
+    const hi = W.hourly ? W.hourly.time.findIndex((t) => t.slice(0, 13) === c.time.slice(0, 13)) : -1;
+    return { temp: c.temperature_2m, feels: c.apparent_temperature, wind: c.wind_speed_10m, dir: c.wind_direction_10m, gust: c.wind_gusts_10m,
+      precip: c.precipitation, prob: hi >= 0 ? W.hourly.precipitation_probability[hi] : null, code: c.weather_code, time: c.time };
+  }
+  const h = W.hourly, i = +P.dep;
+  return { temp: h.temperature_2m[i], feels: h.apparent_temperature[i], wind: h.wind_speed_10m[i], dir: h.wind_direction_10m[i], gust: h.wind_gusts_10m[i],
+    precip: h.precipitation[i], prob: h.precipitation_probability[i], code: h.weather_code[i], time: h.time[i] };
+}
+
+function arrowSvg(dirFrom, size = 64) {
+  const to = (dirFrom + 180) % 360; // Pfeil zeigt, wohin der Wind weht
+  return `<svg class="compass" viewBox="0 0 64 64" width="${size}" height="${size}">
+    <circle cx="32" cy="32" r="29" fill="none" stroke="#262c39" stroke-width="2"/>
+    <text x="32" y="11" text-anchor="middle" fill="#5b6376" font-size="8" font-weight="700">N</text>
+    <g transform="rotate(${to} 32 32)"><path d="M32 12 L40 34 L32 29 L24 34 Z" fill="#22d3ee"/><rect x="30.5" y="29" width="3" height="20" rx="1.5" fill="#22d3ee" opacity=".6"/></g></svg>`;
+}
+
+function renderWeather() {
+  const w = wx();
+  const badge = $('#windBadge');
+  if (!w) { badge.classList.add('hidden'); return; }
+  const [icon, txt] = WMO[w.code] || ['🌡️', 'Wetter'];
+  const pl = plan();
+  const f = pl.factors;
+  const pct = (x) => { const v = (1 / x - 1) * 100; return `${v >= 0 ? '+' : '−'}${nf(Math.abs(v), 0)} %`; };
+  const cls = (x) => (x > 1.02 ? 'bad' : x < 0.98 ? 'good' : '');
+  let rows = `<div class="factor"><span>🌡️ Temperatur (${nf(w.temp, 0)} °C)</span><b class="${cls(f.temp)}">${pct(f.temp)} Reichweite</b></div>`;
+  if (pl.route) {
+    rows += `<div class="factor"><span>➜ Hinweg: ${pl.out.head >= 0 ? 'Gegenwind' : 'Rückenwind'} ${nf(Math.abs(pl.out.head), 0)} km/h</span><b class="${cls(pl.out.f)}">${pct(pl.out.f)}</b></div>`;
+    if (S.settings.roundTrip) rows += `<div class="factor"><span>⟲ Rückweg: ${pl.back.head >= 0 ? 'Gegenwind' : 'Rückenwind'} ${nf(Math.abs(pl.back.head), 0)} km/h</span><b class="${cls(pl.back.f)}">${pct(pl.back.f)}</b></div>`;
+  } else {
+    rows += `<div class="factor"><span>💨 Wind (Ø Hin + Zurück)</span><b class="${cls(f.windAvg)}">${pct(f.windAvg)}</b></div>`;
+  }
+  if (f.rain !== 1) rows += `<div class="factor"><span>🌧️ Nässe</span><b class="bad">${pct(f.rain)}</b></div>`;
+  rows += `<div class="factor" style="background:var(--card2)"><span><b>Reichweiten-Faktor gesamt</b></span><b class="${cls(pl.condFactor)}">${nf(100 / pl.condFactor, 0)} %</b></div>`;
+
+  let alerts = '';
+  if (w.gust >= 50) alerts += `<div class="alert bad">⚠ Sturmböen bis ${nf(w.gust, 0)} km/h – Fahrt lieber verschieben.</div>`;
+  else if (w.gust >= 35) alerts += `<div class="alert">⚠ Böen bis ${nf(w.gust, 0)} km/h – auf offenen Feldwegen seitlich aufpassen.</div>`;
+  if (w.temp <= 3) alerts += `<div class="alert ${w.temp <= 0 ? 'bad' : ''}">❄ ${nf(w.temp, 0)} °C – Glättegefahr auf Brücken &amp; im Schatten, Akku liefert weniger Leistung.</div>`;
+  if ((w.prob ?? 0) >= 60 || w.precip > 0.3) alerts += `<div class="alert">☔ Regenrisiko ${w.prob ?? '?'} % – nasse Bremsen &amp; rutschige Markierungen.</div>`;
+
+  $('#wxBody').innerHTML = `
+    <div class="wx-main">
+      <div class="wx-icon">${icon}</div>
+      <div><div class="wx-temp">${nf(w.temp, 0)}°</div><div class="muted small">${esc(txt)} · gefühlt ${nf(w.feels, 0)}°${w.prob != null ? ` · Regen ${w.prob} %` : ''}</div></div>
+      <div class="wx-wind">${arrowSvg(w.dir)}<div class="small"><b>${nf(w.wind, 0)} km/h</b> aus ${compassTxt(w.dir)}</div><div class="muted small">Böen ${nf(w.gust, 0)}</div></div>
+    </div>
+    <div class="factors">${rows}</div>${alerts}`;
+  badge.innerHTML = `${arrowSvg(w.dir, 26)}<span>${nf(w.wind, 0)} km/h · ${nf(w.temp, 0)}°</span>`;
+  badge.classList.remove('hidden');
+}
+
+// ═════════════════ VERBRAUCHS-MODELL ═════════════════
+function learned() {
+  const t = S.tours.filter((x) => x.km >= 2 && x.usedPct > 0).slice(-15);
+  if (t.length < 3) return null;
+  const used = t.reduce((a, x) => a + x.usedPct, 0);
+  const kmNorm = t.reduce((a, x) => a + x.km * (x.condFactor || 1), 0);
+  const km = t.reduce((a, x) => a + x.km, 0);
+  return { pctPerKm: used / kmNorm, raw: used / km, n: t.length };
+}
+function basePct() {
+  const l = learned();
+  if (S.settings.useLearned && l) return { v: l.pctPerKm, src: `Basis: gelernt aus ${l.n} Touren` };
+  return { v: 100 / (S.settings.maxRange * S.settings.realFactor / 100), src: `Basis: ${S.settings.maxRange} km × ${S.settings.realFactor} %` };
+}
+const tempFactor = (t) => (t == null ? 1 : t >= 20 ? 1 : t >= 0 ? 1 + (20 - t) * 0.01 : Math.min(1.5, 1.2 + -t * 0.015));
+function windFactor(head, v) {
+  const rel = Math.max(0, v + head);
+  return clamp(1 - AERO_SHARE + AERO_SHARE * (rel * rel) / (v * v), 0.7, 2.0);
+}
+function legWind(segs, w, v, reverse) {
+  if (!w || !segs.length) return { f: 1, head: 0 };
+  let L = 0, F = 0, H = 0;
+  for (const s of segs) {
+    const brg = reverse ? (s.brg + 180) % 360 : s.brg;
+    const head = w.wind * GROUND_WIND * Math.cos(rad(w.dir - brg)); // + = Gegenwind
+    F += s.len * windFactor(head, v); H += s.len * head; L += s.len;
+  }
+  return { f: F / L, head: H / L };
+}
+/** Zentrale Rechnung: Verbrauch Hin/Rück, Rest zuhause, Ampel */
+function plan() {
+  const st = S.settings, v = st.speed, w = wx(), base = basePct(), r = P.routes[P.sel] || null;
+  const fTemp = tempFactor(w?.temp);
+  const fRain = w && ((w.prob ?? 0) >= 60 || w.precip > 0.3) ? 1.05 : 1;
+  const hw = w ? w.wind * GROUND_WIND : 0;
+  const fWindAvg = w ? (windFactor(hw, v) + windFactor(-hw, v)) / 2 : 1;
+  const speedF = clamp(1 + AERO_SHARE * ((v / 20) ** 2 - 1), 0.75, 1.5); // höheres Tempo = mehr Luftwiderstand
+  const climbKmPerM = (st.weight * 9.81) / 3600 / DRIVE_EFF / WH_PER_KM;
+  const res = { base, factors: { temp: fTemp, rain: fRain, windAvg: fWindAvg, speed: speedF }, route: !!r, battery: st.battery, reserve: st.reserve };
+
+  if (!r) {
+    res.condFactor = fTemp * fRain * fWindAvg * speedF;
+    res.pctPerKm = base.v * res.condFactor;
+    res.rangeKm = 100 / res.pctPerKm;
+    res.radiusKm = Math.max(0, (st.battery - st.reserve) / res.pctPerKm / 2);
+    return res;
+  }
+  const out = legWind(r.segs, w, v, false);
+  const back = legWind(r.segs, w, v, true);
+  const asc = r.ascent || 0, desc = r.descent || 0;
+  const outPct = (r.distKm * out.f * fTemp * fRain * speedF + asc * climbKmPerM) * base.v;
+  const backPct = st.roundTrip ? (r.distKm * back.f * fTemp * fRain * speedF + desc * climbKmPerM) * base.v : 0;
+  const km = r.distKm * (st.roundTrip ? 2 : 1);
+  const need = outPct + backPct;
+  const remain = st.battery - need;
+  const status = remain >= st.reserve ? 'green' : remain >= 5 ? 'yellow' : 'red';
+  const windF = st.roundTrip ? (out.f + back.f) / 2 : out.f;
+  Object.assign(res, {
+    out, back, outPct, backPct, need, remain, status, km,
+    condFactor: windF * fTemp * fRain * speedF,
+    pctPerKm: need / km,
+    // max. Entfernung auf dieser Route, damit Hin & Rück mit Reserve reicht
+    maxOneWay: (st.battery - st.reserve) / ((outPct + (st.roundTrip ? backPct : 0)) / r.distKm),
+  });
+  return res;
+}
+
+function renderPlan() {
+  const st = S.settings;
+  const pl = plan();
+  $('#baseSrc').textContent = pl.base.src;
+  const v = $('#verdict');
+  const gR = $('#gRemain'), gB = $('#gBack'), gO = $('#gOut');
+  $('#gReserve').style.left = `calc(${st.reserve}% - 1px)`;
+
+  if (!pl.route) {
+    v.className = 'verdict none';
+    v.innerHTML = `<div class="big">🛴</div><div>Heute realistisch ca. <b>${nf(pl.rangeKm, 0)} km</b> mit vollem Akku<small>Mit ${st.battery} % schaffst du einen Radius von ca. ${nf(pl.radiusKm, 0)} km (hin &amp; zurück, ${st.reserve} % Reserve). Wähle eine Route für die genaue Prüfung.</small></div>`;
+    gR.className = 'g-remain green'; gR.style.width = st.battery + '%'; gB.style.width = '0%'; gO.style.width = '0%';
+    $('#battKv').innerHTML = `<span>Verbrauch heute</span><b>${nf(pl.pctPerKm, 2)} %/km</b><span>Reichweite mit ${st.battery} %</span><b>${nf(st.battery / pl.pctPerKm, 0)} km</b>`;
+    return;
+  }
+  const round = st.roundTrip;
+  const where = round ? 'zuhause' : 'am Ziel';
+  if (pl.status === 'green') {
+    v.className = 'verdict green';
+    v.innerHTML = `<div class="big">✓</div><div>${round ? 'Hin &amp; zurück sicher machbar' : 'Ziel sicher erreichbar'}<small>Ca. <b>${nf(pl.remain, 0)} %</b> Akku bleiben ${where} übrig.</small></div>`;
+  } else if (pl.status === 'yellow') {
+    v.className = 'verdict yellow';
+    v.innerHTML = `<div class="big">⚠</div><div>Knapp – unter deiner Reserve<small>Nur ca. <b>${nf(pl.remain, 0)} %</b> ${where}. Langsamer fahren oder kürzer planen.</small></div>`;
+  } else {
+    v.className = 'verdict red';
+    const miss = Math.max(0, pl.need - st.battery + 5);
+    v.innerHTML = `<div class="big">✕</div><div>${round ? 'Hin &amp; zurück nicht empfohlen' : 'Ziel nicht sicher erreichbar'}<small>${pl.remain < 0 ? `Es fehlen ca. <b>${nf(-pl.remain, 0)} %</b> Akku.` : `Nur ${nf(pl.remain, 0)} % Rest – es fehlen ca. ${nf(miss, 0)} % bis 5 %.`} Umkehren spätestens nach ca. <b>${nf(Math.max(0, pl.maxOneWay), 1)} km</b>.</small></div>`;
+  }
+  const remainW = clamp(pl.remain, 0, 100);
+  const backW = clamp(Math.min(pl.backPct, st.battery - remainW), 0, 100);
+  const outW = clamp(Math.min(pl.outPct, st.battery - remainW - backW), 0, 100);
+  gR.className = 'g-remain ' + pl.status; gR.style.width = remainW + '%'; gB.style.width = backW + '%'; gO.style.width = outW + '%';
+
+  const tMin = (pl.km / st.speed) * 60;
+  let arrive = '';
+  const w = wx();
+  if (w?.time) { const d = new Date(P.dep === 'now' ? Date.now() : w.time); d.setMinutes(d.getMinutes() + tMin); arrive = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+  $('#battKv').innerHTML = `
+    <span>Hinweg (${nf(P.routes[P.sel].distKm)} km)</span><b>${nf(pl.outPct, 1)} %</b>
+    ${round ? `<span>Rückweg</span><b>${nf(pl.backPct, 1)} %</b>` : ''}
+    <span>Benötigt gesamt</span><b>${nf(pl.need, 1)} %</b>
+    <span>Rest ${where}</span><b class="${pl.status === 'green' ? 'good' : pl.status === 'yellow' ? 'warn' : 'bad'}">${nf(pl.remain, 0)} %</b>
+    <span>Ø Verbrauch heute</span><b>${nf(pl.pctPerKm, 2)} %/km</b>
+    <span>Fahrzeit bei ${st.speed} km/h</span><b>${fmtDur(tMin)}${arrive ? ` · ${round ? 'zurück' : 'an'} ~${arrive}` : ''}</b>`;
+}
+
+function syncBattery(val) {
+  S.settings.battery = clamp(Math.round(+val || 0), 0, 100);
+  $('#battRange').value = S.settings.battery; $('#battNum').value = S.settings.battery;
+  save(); renderPlan();
+}
+$('#battRange').addEventListener('input', (e) => syncBattery(e.target.value));
+$('#battNum').addEventListener('change', (e) => syncBattery(e.target.value));
+
+// ═════════════════ TOUREN-ARCHIV ═════════════════
+function simplify(coords, max = 250) {
+  if (!coords?.length) return null;
+  const step = Math.max(1, Math.ceil(coords.length / max));
+  const out = coords.filter((_, i) => i % step === 0);
+  if (out[out.length - 1] !== coords[coords.length - 1]) out.push(coords[coords.length - 1]);
+  return out.map(([a, b]) => [+a.toFixed(5), +b.toFixed(5)]);
+}
+
+let modalCtx = null;
+function openTourModal(fromPlan) {
+  const st = S.settings, r = P.routes[P.sel], w = wx(), pl = plan();
+  modalCtx = { fromPlan: fromPlan && !!r, condFactor: fromPlan && r ? pl.condFactor : null, coords: fromPlan && r ? simplify(r.coords) : null, wind: w ? { speed: w.wind, dir: w.dir } : null };
+  $('#mTitle').textContent = modalCtx.fromPlan ? 'Gefahrene Tour speichern' : 'Tour manuell eintragen';
+  $('#tName').value = modalCtx.fromPlan ? `${P.start.label} → ${P.end.label}`.slice(0, 80) : '';
+  $('#tDate').value = todayIso();
+  $('#tKm').value = modalCtx.fromPlan ? (r.distKm * (st.roundTrip ? 2 : 1)).toFixed(1) : '';
+  $('#tStart').value = st.battery;
+  $('#tEnd').value = '';
+  $('#tSpeed').value = st.speed;
+  $('#tTemp').value = w ? Math.round(w.temp) : '';
+  $('#tNote').value = '';
+  updateTourCalc();
+  $('#modal').classList.remove('hidden');
+  setTimeout(() => $('#tEnd').focus(), 50);
+}
+function updateTourCalc() {
+  const km = +$('#tKm').value, a = +$('#tStart').value, b = $('#tEnd').value === '' ? null : +$('#tEnd').value;
+  if (km > 0 && b != null && a > b) $('#tCalc').innerHTML = `Verbraucht: <b>${a - b} %</b> · <b>${nf((a - b) / km, 2)} %/km</b> · hochgerechnet ca. <b>${nf((100 * km) / (a - b), 0)} km</b> Reichweite`;
+  else $('#tCalc').textContent = 'Trag nach der Fahrt den Akkustand ein – daraus lernt die App deinen echten Verbrauch.';
+}
+['#tKm', '#tStart', '#tEnd'].forEach((s) => $(s).addEventListener('input', updateTourCalc));
+$('#btnCancel').addEventListener('click', () => $('#modal').classList.add('hidden'));
+$('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') $('#modal').classList.add('hidden'); });
+$('#btnSaveTour').addEventListener('click', () => openTourModal(true));
+$('#btnManualTour').addEventListener('click', () => openTourModal(false));
+$('#btnTourOk').addEventListener('click', () => {
+  const km = +$('#tKm').value, a = +$('#tStart').value, b = +$('#tEnd').value;
+  if (!(km > 0)) return toast('Bitte die gefahrenen km eintragen.', 'bad');
+  if ($('#tEnd').value === '' || isNaN(b)) return toast('Bitte den Akkustand nach der Fahrt eintragen.', 'bad');
+  if (b > a) return toast('Akku nachher ist höher als vorher – bitte prüfen.', 'bad');
+  const temp = $('#tTemp').value === '' ? null : +$('#tTemp').value;
+  const speed = +$('#tSpeed').value || S.settings.speed;
+  const cond = modalCtx.condFactor ?? tempFactor(temp) * clamp(1 + AERO_SHARE * ((speed / 20) ** 2 - 1), 0.75, 1.5);
+  const tour = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    name: $('#tName').value.trim() || 'Tour', date: $('#tDate').value || todayIso(),
+    km: Math.round(km * 10) / 10, battStart: a, battEnd: b, usedPct: a - b,
+    pctPerKm: Math.round(((a - b) / km) * 1000) / 1000,
+    speed, temp, wind: modalCtx.wind, condFactor: Math.round(cond * 1000) / 1000,
+    note: $('#tNote').value.trim(), coords: modalCtx.coords,
+  };
+  S.tours.push(tour);
+  S.tours.sort((x, y) => String(x.date).localeCompare(String(y.date)));
+  S.settings.battery = b; syncBattery(b);
+  save();
+  $('#modal').classList.add('hidden');
+  toast(`Tour gespeichert · ${nf(tour.pctPerKm, 2)} %/km`, 'ok');
+  renderArchive(); renderMaint();
+});
+
+function renderArchive() {
+  const tours = S.tours;
+  const totalKm = tours.reduce((s, t) => s + t.km, 0);
+  const l = learned();
+  $('#aCount').textContent = tours.length;
+  $('#aKm').textContent = `${nf(totalKm, 0)} km`;
+  $('#aPct').textContent = l ? nf(l.raw, 2) : tours.length ? nf(tours.reduce((s, t) => s + t.usedPct, 0) / Math.max(0.1, totalKm), 2) : '—';
+  $('#learnInfo').innerHTML = l
+    ? `Normiert auf Idealbedingungen: <b>${nf(l.pctPerKm, 2)} %/km</b> → ca. <b>${nf(100 / l.pctPerKm, 0)} km</b> Reichweite bei 20 °C &amp; Windstille (Herstellerangabe: ${S.settings.maxRange} km).`
+    : `Noch ${Math.max(0, 3 - tours.filter((t) => t.km >= 2 && t.usedPct > 0).length)} Tour(en) bis die App deinen echten Verbrauch verwendet.`;
+
+  // Verlauf %/km
+  const sp = $('#spark');
+  const vals = tours.filter((t) => t.km >= 2 && t.usedPct > 0).map((t) => t.pctPerKm);
+  if (vals.length >= 2) {
+    const min = Math.min(...vals) * 0.9, max = Math.max(...vals) * 1.1, span = max - min || 1;
+    const pts = vals.map((v, i) => `${((i / (vals.length - 1)) * 296 + 2).toFixed(1)},${(66 - ((v - min) / span) * 60).toFixed(1)}`);
+    sp.innerHTML = `<polyline points="${pts.join(' ')}" fill="none" stroke="#a78bfa" stroke-width="2" vector-effect="non-scaling-stroke"/>` +
+      pts.map((p) => `<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="2.6" fill="#a78bfa"/>`).join('') +
+      `<text x="2" y="10" fill="#8a93a8" font-size="9">%/km Verlauf</text>`;
+    sp.classList.remove('hidden');
+  } else sp.classList.add('hidden');
+
+  $('#tourList').innerHTML = tours.length ? [...tours].reverse().map((t) => `
+    <div class="tour" data-id="${esc(t.id)}">
+      <div class="tour-h"><b>${esc(t.name)}</b><span class="muted small">${esc(new Date(t.date).toLocaleDateString('de-AT'))}</span></div>
+      <div class="tour-m">
+        <span><b>${nf(t.km)} km</b></span><span>🔋 ${t.battStart} → ${t.battEnd} % (<b>${t.usedPct} %</b>)</span>
+        <span><b>${nf(t.pctPerKm, 2)}</b> %/km</span><span>≈ ${nf(100 / Math.max(0.01, t.pctPerKm), 0)} km Reichweite</span>
+        ${t.temp != null ? `<span>${t.temp} °C</span>` : ''}${t.wind ? `<span>Wind ${nf(t.wind.speed, 0)} km/h ${compassTxt(t.wind.dir)}</span>` : ''}<span>${t.speed} km/h</span>
+      </div>
+      ${t.note ? `<div class="small" style="margin-top:6px">📝 ${esc(t.note)}</div>` : ''}
+      <div class="tour-a">
+        ${t.coords ? '<button class="btn sm" data-act="show">Auf Karte</button><button class="btn sm" data-act="replan">Neu planen</button>' : ''}
+        <button class="btn sm ghost danger" data-act="del" style="margin-left:auto">Löschen</button>
+      </div>
+    </div>`).join('') : '<div class="muted" style="text-align:center;padding:20px">Noch keine Touren gespeichert.</div>';
+}
+$('#tourList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const id = b.closest('.tour').dataset.id;
+  const t = S.tours.find((x) => x.id === id); if (!t) return;
+  if (b.dataset.act === 'del') {
+    if (!confirm(`Tour „${t.name}“ löschen?`)) return;
+    S.tours = S.tours.filter((x) => x !== t); save(); tourLayer.clearLayers(); renderArchive(); renderMaint(); renderPlan();
+  } else if (b.dataset.act === 'show') {
+    tourLayer.clearLayers();
+    const line = L.polyline(t.coords, { color: '#fb923c', weight: 5, opacity: 0.9, dashArray: '8 8' }).addTo(tourLayer);
+    line.bindPopup(`<b>${esc(t.name)}</b><br>${nf(t.km)} km · ${nf(t.pctPerKm, 2)} %/km`);
+    map.fitBounds(line.getBounds(), { padding: [40, 40] });
+    if (innerWidth <= 820) window.scrollTo(0, 0);
+  } else if (b.dataset.act === 'replan') {
+    tourLayer.clearLayers();
+    const a = t.coords[0], z = t.coords[t.coords.length - 1];
+    const [n1, n2] = t.name.split(' → ');
+    P.start = { lat: a[0], lon: a[1], label: n1 || 'Start' }; P.end = { lat: z[0], lon: z[1], label: n2 || 'Ziel' };
+    setMarker('start'); setMarker('end'); $('#qStart').value = P.start.label; $('#qEnd').value = P.end.label;
+    saveLastRoute(); showTab('plan'); computeRoute();
+  }
+});
+
+// ═════════════════ WARTUNG ═════════════════
+const odometer = () => Math.round((S.settings.odoOffset + S.tours.reduce((s, t) => s + t.km, 0)) * 10) / 10;
+function renderMaint() {
+  const odo = odometer();
+  $('#odo').textContent = nf(odo, 1);
+  let due = 0;
+  $('#maintList').innerHTML = S.maint.map((m) => {
+    const since = Math.max(0, odo - m.last);
+    const p = since / m.interval;
+    const left = m.interval - since;
+    if (p >= 1) due++;
+    const color = p >= 1 ? 'var(--red)' : p >= 0.8 ? 'var(--yellow)' : 'var(--green)';
+    return `<div class="mi" data-id="${esc(m.id)}">
+      <div class="mi-h"><b>${esc(m.name)}</b><button class="btn sm ${p >= 0.8 ? 'primary' : ''}" data-act="done">✓ Erledigt</button></div>
+      <div class="bar"><i style="width:${clamp(p * 100, 2, 100)}%;background:${color}"></i></div>
+      <div class="mi-f">
+        <span style="flex:1" class="${p >= 1 ? 'bad' : p >= 0.8 ? 'warn' : ''}">${p >= 1 ? `Fällig seit ${nf(-left, 0)} km` : `Noch ${nf(left, 0)} km`} · zuletzt bei ${nf(m.last, 0)} km</span>
+        alle <input type="number" min="1" value="${m.interval}" data-act="int"> km
+        <button class="btn sm ghost danger" data-act="del" title="Entfernen">✕</button>
+      </div></div>`;
+  }).join('');
+  const badge = $('#maintBadge');
+  badge.textContent = due; badge.classList.toggle('hidden', !due);
+}
+$('#maintList').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const m = S.maint.find((x) => x.id === b.closest('.mi').dataset.id); if (!m) return;
+  if (b.dataset.act === 'done') { m.last = odometer(); toast(`„${m.name}“ erledigt bei ${nf(m.last, 0)} km`, 'ok'); }
+  if (b.dataset.act === 'del') { if (!confirm(`„${m.name}“ entfernen?`)) return; S.maint = S.maint.filter((x) => x !== m); }
+  save(); renderMaint();
+});
+$('#maintList').addEventListener('change', (e) => {
+  if (e.target.dataset.act !== 'int') return;
+  const m = S.maint.find((x) => x.id === e.target.closest('.mi').dataset.id);
+  m.interval = Math.max(1, Math.round(+e.target.value || m.interval)); save(); renderMaint();
+});
+$('#btnAddMaint').addEventListener('click', () => {
+  const name = $('#mName').value.trim(), int = Math.round(+$('#mInt').value);
+  if (!name || !(int > 0)) return toast('Name und Intervall (km) eingeben.', 'bad');
+  S.maint.push({ id: 'c' + Date.now().toString(36), name, interval: int, last: odometer() });
+  $('#mName').value = ''; $('#mInt').value = ''; save(); renderMaint();
+});
+$('#btnOdoSet').addEventListener('click', () => {
+  const v = +$('#odoSet').value;
+  if (!(v >= 0) || $('#odoSet').value === '') return toast('Bitte den Tacho-Stand eingeben.', 'bad');
+  S.settings.odoOffset = v - S.tours.reduce((s, t) => s + t.km, 0);
+  // Beim ersten Abgleich: Wartungsintervalle ab jetzt zählen statt ab 0 km
+  const first = S.maint.length && S.maint.every((m) => m.last === 0);
+  if (first) S.maint.forEach((m) => (m.last = v));
+  $('#odoSet').value = ''; save(); renderMaint();
+  toast(`Kilometerstand auf ${nf(v, 1)} km gesetzt${first ? ' – Wartungsintervalle zählen ab jetzt' : ''}`, 'ok', 5000);
+});
+
+// ═════════════════ EINSTELLUNGEN ═════════════════
+function renderSettings() {
+  const st = S.settings;
+  $('#sModel').innerHTML = Object.entries(MODELS).map(([k, m]) => `<option value="${k}">${esc(m.name)}</option>`).join('');
+  $('#sModel').value = st.model;
+  $('#sRange').value = st.maxRange; $('#sReal').value = st.realFactor; $('#sWeight').value = st.weight; $('#sReserve').value = st.reserve;
+  $('#sLearn').checked = st.useLearned;
+  $('#sHome').innerHTML = Object.entries(HOMES).map(([k, h]) => `<option value="${k}">${esc(h.name)}</option>`).join('') +
+    (st.customHome ? `<option value="custom">Eigener Ort: ${esc(st.customHome.name)}</option>` : '');
+  $('#sHome').value = st.homeKey;
+}
+$('#sModel').addEventListener('change', (e) => {
+  S.settings.model = e.target.value;
+  const m = MODELS[e.target.value];
+  if (m.range) { S.settings.maxRange = m.range; $('#sRange').value = m.range; }
+  save(); renderPlan(); renderWeather();
+});
+[['#sRange', 'maxRange', 5, 200], ['#sReal', 'realFactor', 30, 100], ['#sWeight', 'weight', 40, 200], ['#sReserve', 'reserve', 0, 50]].forEach(([sel, key, lo, hi]) => {
+  $(sel).addEventListener('change', (e) => {
+    S.settings[key] = clamp(+e.target.value || DEFAULT_SETTINGS[key], lo, hi); e.target.value = S.settings[key];
+    if (key === 'maxRange') { S.settings.model = 'custom'; $('#sModel').value = 'custom'; }
+    save(); renderPlan(); renderWeather(); renderArchive();
+  });
+});
+$('#sLearn').addEventListener('change', (e) => { S.settings.useLearned = e.target.checked; save(); renderPlan(); renderWeather(); });
+$('#sHome').addEventListener('change', (e) => { S.settings.homeKey = e.target.value; save(); drawHome(); const h = home(); map.setView([h.lat, h.lon], 12); if (!P.routes.length) refreshWeather(); });
+$('#btnHomeFromStart').addEventListener('click', () => {
+  if (!P.start) return toast('Erst einen Startpunkt setzen.', 'bad');
+  S.settings.customHome = { name: P.start.label.split(',')[0], lat: P.start.lat, lon: P.start.lon };
+  S.settings.homeKey = 'custom'; save(); renderSettings(); drawHome(); toast('Zuhause gespeichert', 'ok');
+});
+$('#btnExport').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({ app: 'scooter-touren', version: 1, exported: new Date().toISOString(), settings: S.settings, tours: S.tours, maint: S.maint }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `scooter-touren-backup-${todayIso()}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+$('#fileImport').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.tours) || !Array.isArray(d.maint)) throw new Error('keine gültige Backup-Datei');
+    if (!confirm(`Backup mit ${d.tours.length} Touren laden? Aktuelle Daten werden ersetzt.`)) return;
+    S.settings = { ...DEFAULT_SETTINGS, ...(d.settings || {}) }; S.tours = d.tours; S.maint = d.maint;
+    save(); initUi(); toast('Backup geladen', 'ok');
+  } catch (err) { toast('Import fehlgeschlagen: ' + err.message, 'bad'); }
+  e.target.value = '';
+});
+$('#btnReset').addEventListener('click', () => {
+  if (!confirm('Wirklich ALLE Touren, Wartungsdaten und Einstellungen löschen?')) return;
+  localStorage.removeItem(KEY); S = load(); P.start = P.end = null; P.routes = [];
+  setMarker('start'); setMarker('end'); routeLayer.clearLayers(); tourLayer.clearLayers();
+  initUi(); toast('Alles zurückgesetzt', 'ok');
+});
+
+// ═════════════════ TABS & START ═════════════════
+function showTab(name) {
+  $$('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+  $$('.tab-body').forEach((b) => b.classList.toggle('active', b.id === 'tab-' + name));
+}
+$$('.tab').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
+
+function initUi() {
+  const st = S.settings;
+  $('#battRange').value = st.battery; $('#battNum').value = st.battery;
+  $('#speed').value = st.speed; $('#speedVal').textContent = `${st.speed} km/h`;
+  $$('#tripToggle button').forEach((b) => b.classList.toggle('active', (b.dataset.trip === 'round') === st.roundTrip));
+  $('#qStart').value = P.start?.label || ''; $('#qEnd').value = P.end?.label || '';
+  drawHome(); renderSettings(); renderRoute(); renderPlan(); renderArchive(); renderMaint(); refreshWeather(true);
+}
+
+initUi();
+if (S.lastRoute?.start) { P.start = S.lastRoute.start; setMarker('start'); $('#qStart').value = P.start.label; setMode('end'); }
+if (S.lastRoute?.end) { P.end = S.lastRoute.end; setMarker('end'); $('#qEnd').value = P.end.label; }
+if (P.start && P.end) computeRoute();
+window.addEventListener('resize', () => map.invalidateSize());
+setInterval(() => refreshWeather(true), 15 * 60 * 1000);
+</script>
+</body>
+</html>
